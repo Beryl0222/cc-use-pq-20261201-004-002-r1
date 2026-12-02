@@ -14,7 +14,7 @@ export class Editions {
 
   private compile(policy: SplitPolicy) {
     const taxonomy = this.workspace.taxonomy(policy.taxonomy);
-    const candidates = this.corpus.candidates(policy.taxonomy, MAX_CANDIDATES + 1);
+    const candidates = this.corpus.candidates(policy.taxonomy, MAX_CANDIDATES + 1, policy.museum);
     return createPlan(taxonomy, policy, candidates);
   }
 

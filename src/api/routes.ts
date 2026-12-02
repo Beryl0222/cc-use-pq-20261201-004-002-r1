@@ -2,10 +2,11 @@ import { invalid, missing, Problem } from "../errors.js";
 import { choice, fields, id, integer } from "../input.js";
 import { queueOptions, type Actor, type Workspace } from "../editing/workspace.js";
 import type { Editions } from "../publication/editions.js";
+import type { JointRoutes } from "../joint/api.js";
 
 type Role = Actor["role"];
 type Query = Record<string, string>;
-interface Route {
+export interface Route {
   roles: readonly Role[];
   status?: number;
   mode?: "write" | "preview";
@@ -34,9 +35,16 @@ function numeric(input: string | undefined, label: string, min: number, max = Nu
 }
 
 export class Routes {
-  constructor(private readonly workspace: Workspace, private readonly editions: Editions) {}
+  constructor(
+    private readonly workspace: Workspace,
+    private readonly editions: Editions,
+    private readonly joint: JointRoutes,
+  ) {}
 
   match(method: string, path: string, query: Query): Route {
+    if (path.startsWith("/v1/joint/")) {
+      return this.joint.match(method, path, query);
+    }
     const routes = this.at(path, query);
     const route = routes[method];
     if (!Object.hasOwn(routes, method) || !route) {

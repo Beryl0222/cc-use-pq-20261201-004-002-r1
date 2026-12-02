@@ -4,6 +4,7 @@ import { prepareText } from "../language/text.js";
 
 export interface Question {
   id: string;
+  museum: string;
   family: string;
   channel: "desk" | "tour" | "inbox";
   batch: string;
@@ -24,14 +25,21 @@ export interface Revision {
   carry: boolean;
 }
 
-export function newQuestion(value: unknown, actor: string): { question: Question; revision: Revision } {
-  const data = fields(value, ["id", "family", "channel", "batch", "taxonomy", "text", "note"]);
+export interface MuseumActor {
+  id: string;
+  museum?: string;
+}
+
+export function newQuestion(value: unknown, actor: MuseumActor): { question: Question; revision: Revision } {
+  const data = fields(value, ["id", "family", "channel", "batch", "taxonomy", "text", "note"], ["museum"]);
+  const museum = actor.museum ?? (data.museum === undefined ? "local" : id(data.museum, "场馆编号"));
   const question: Question = {
     id: id(data.id, "问句编号"),
+    museum,
     family: id(data.family, "问法家族"),
     channel: choice(data.channel, "采集渠道", ["desk", "tour", "inbox"] as const),
     batch: id(data.batch, "采集批次"),
-    author: actor,
+    author: actor.id,
     latest: 1,
     version: 1,
     withdrawn: false,
@@ -40,7 +48,7 @@ export function newQuestion(value: unknown, actor: string): { question: Question
     itemId: question.id,
     number: 1,
     taxonomy: id(data.taxonomy, "标注规范编号"),
-    actor,
+    actor: actor.id,
     text: prepareText(data.text).raw,
     note: labelText(data.note, "录入说明", 300),
     parent: null,

@@ -3,6 +3,9 @@ import { Problem } from "../errors.js";
 import { Workspace } from "../editing/workspace.js";
 import { Editions } from "../publication/editions.js";
 import { Corpus } from "../storage/corpus.js";
+import { JointStore } from "../joint/store.js";
+import { JointService } from "../joint/service.js";
+import { JointRoutes } from "../joint/api.js";
 import { Accounts } from "./accounts.js";
 import { bodyOf, queryOf, reply, requestSignature, sendError } from "./http.js";
 import { Routes } from "./routes.js";
@@ -19,7 +22,10 @@ export function createCorpusServer(options: ServerOptions) {
   const corpus = new Corpus(options.database);
   const clock = options.clock ?? (() => new Date().toISOString());
   const workspace = new Workspace(corpus, clock);
-  const routes = new Routes(workspace, new Editions(corpus, workspace, clock));
+  const editions = new Editions(corpus, workspace, clock);
+  const jointStore = new JointStore(corpus.database);
+  const joint = new JointRoutes(new JointService(corpus, jointStore, clock));
+  const routes = new Routes(workspace, editions, joint);
 
   async function request(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const raw = req.url ?? "";

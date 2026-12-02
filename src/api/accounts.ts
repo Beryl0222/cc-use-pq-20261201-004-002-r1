@@ -17,12 +17,14 @@ export class Accounts {
 
   constructor(value: unknown) {
     const parsed = list(value, "操作员", 1, 128).map((part) => {
-      const account = fields(part, ["id", "role", "key"]);
+      const account = fields(part, ["id", "role", "key"], ["museum"]);
       const token = string(account.key, "操作员密钥", 160);
       if (!/^[A-Za-z0-9._~-]{24,160}$/.test(token)) {
         throw new Error("操作员密钥需使用 24 至 160 位 URL 安全字符");
       }
-      const actor = { id: id(account.id, "操作员编号"), role: choice(account.role, "操作员角色", roles) };
+      const role = choice(account.role, "操作员角色", roles);
+      const museum = account.museum === undefined ? undefined : id(account.museum, "场馆编号");
+      const actor: Actor = { id: id(account.id, "操作员编号"), role, ...(museum ? { museum } : {}) };
       return { actor, digest: digest(token) };
     });
     unique(parsed.map((entry) => entry.actor.id), "操作员编号");

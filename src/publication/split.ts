@@ -5,6 +5,7 @@ export type Partition = "train" | "holdout";
 
 export interface SplitPolicy {
   taxonomy: string;
+  museum?: string;
   holdoutPercent: number;
   minPerIntent: number;
   seed: string;
@@ -35,9 +36,10 @@ export interface Allocation {
 }
 
 export function readPolicy(value: unknown): SplitPolicy {
-  const data = fields(value, ["taxonomy", "holdoutPercent", "minPerIntent", "seed"]);
+  const data = fields(value, ["taxonomy", "holdoutPercent", "minPerIntent", "seed"], ["museum"]);
   return {
     taxonomy: id(data.taxonomy, "标注规范编号"),
+    ...(data.museum === undefined ? {} : { museum: id(data.museum, "场馆编号") }),
     holdoutPercent: integer(data.holdoutPercent, "留出比例", 10, 50),
     minPerIntent: integer(data.minPerIntent, "每个意图在每侧的最少样本", 1, 20),
     seed: id(data.seed, "分组种子"),

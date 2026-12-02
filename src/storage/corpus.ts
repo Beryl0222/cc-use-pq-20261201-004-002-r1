@@ -11,6 +11,7 @@ import { initialize } from "./schema.js";
 
 interface QuestionRow {
   id: string;
+  museum: string;
   family: string;
   channel: Question["channel"];
   batch: string;
@@ -87,6 +88,7 @@ function decode<T>(text: string): T {
 function questionOf(row: QuestionRow): Question {
   return {
     id: row.id,
+    museum: row.museum,
     author: row.author,
     family: row.family,
     channel: row.channel,
@@ -147,6 +149,10 @@ export class Corpus {
 
   close(): void {
     this.db.close();
+  }
+
+  get database(): DatabaseSync {
+    return this.db;
   }
 
   private statement(sql: string): StatementSync {
@@ -217,8 +223,9 @@ export class Corpus {
 
   addQuestion(question: Question, revision: Revision): void {
     this.run(
-      "INSERT INTO questions (id, author, family, channel, batch, latest, version) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      question.id, question.author, question.family, question.channel, question.batch, question.latest, question.version,
+      "INSERT INTO questions (id, museum, author, family, channel, batch, latest, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      question.id, question.museum, question.author, question.family, question.channel, question.batch,
+      question.latest, question.version,
     );
     this.addRevision(revision);
   }
@@ -285,9 +292,33 @@ export class Corpus {
     return this.one<Withdrawal>("SELECT * FROM withdrawals WHERE item = ?", item);
   }
 
-  candidates(taxonomy: string, limit: number): Candidate[] {
+  candidates(taxonomy: string, limit: number, museum?: string): Candidate[] {
     return this.all<CandidateRow>(
-      selectCandidate + " WHERE r.taxonomy = ? AND q.withdrawn = 0 ORDER BY q.id LIMIT ?", taxonomy, limit,
+      selectCandidate + ` WHERE r.taxonomy = ? AND q.withdrawn = 0
+        AND (? IS NULL OR q.museum = ?) ORDER BY q.id LIMIT ?`,
+      taxonomy, museum ?? null, museum ?? null, limit,
+    ).map(candidateOf);
+  }
+
+  scopedCandidates(options: { taxonomy?: string; museums?: readonly string[]; limit: number }): Candidate[] {
+    const museums = options.museums && options.museums.length > 0 ? options.museums : null;
+    const placeholders = museums ? museums.map(() => "?").join(",") : "";
+    const where = [
+      "q.withdrawn = 0",
+      options.taxonomy ? "r.taxonomy = ?" : null,
+      museums ? `q.museum IN (${placeholders})` : null,
+    ].filter((clause): clause is string => clause !== null);
+    const values: SQLInputValue[] = [];
+    if (options.taxonomy) {
+      values.push(options.taxonomy);
+    }
+    if (museums) {
+      values.push(...museums);
+    }
+    values.push(options.limit);
+    return this.all<CandidateRow>(
+      selectCandidate + ` WHERE ${where.join(" AND ")} ORDER BY q.museum, q.id LIMIT ?`,
+      ...values,
     ).map(candidateOf);
   }
 
